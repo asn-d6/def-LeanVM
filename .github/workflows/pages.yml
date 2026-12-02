@@ -27,7 +27,7 @@ jobs:
           curl -sSL "$url" | tar -xz -C "$HOME/bin"
           echo "$HOME/bin" >> "$GITHUB_PATH"
       - name: Build book
-        run: mdbook build
+        run: python3 make_book.py --build
       - uses: actions/upload-pages-artifact@v5
         with:
           path: book

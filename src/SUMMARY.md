@@ -1,5 +1,7 @@
 # Summary
 
-- [Preliminaries](preliminaries.md)
-- [Non-interactive arguments](arguments.md)
-- [Knowledge soundness](knowledge-soundness.md)
+[Introduction](index.md)
+
+- [Interactive oracle proofs](part-1.md)
+- [Non-interactive arguments](part-2.md)
+- [Compilers](part-3.md)

@@ -1,4 +1,18 @@
-<!-- Use the MathJax SVG output. The default HTML-CSS output needs web fonts, and some browsers do not show them. -->
-<script type="text/x-mathjax-config">
-MathJax.Hub.Config({ menuSettings: { renderer: "SVG" } });
+<link rel="stylesheet" href="{{ path_to_root }}katex/katex.min.css">
+<script>
+  // The view of the reader (theme/spec.js), set before the page is drawn.
+  (function () {
+    var d = document.documentElement, v = "side", notes = "on";
+    try {
+      v = localStorage.getItem("lvf-view") || v;
+      notes = localStorage.getItem("lvf-notes") || notes;
+    } catch (e) {}
+    // a link may name the view: ?view=math|side|stack|lean and ?notes=on|off
+    var q = new URLSearchParams(location.search);
+    if (/^(math|side|stack|lean)$/.test(q.get("view") || "")) v = q.get("view");
+    if (/^(on|off)$/.test(q.get("notes") || "")) notes = q.get("notes");
+    d.classList.add("lvf", "view-" + v);
+    if (notes === "off") d.classList.add("notes-off");
+  })();
 </script>
+<script src="{{ path_to_root }}decls.js"></script>

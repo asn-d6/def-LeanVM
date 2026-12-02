@@ -15,10 +15,24 @@
         <meta charset="UTF-8">
         <meta name="robots" content="noindex">
         <!-- Custom HTML head -->
-        <!-- Use the MathJax SVG output. The default HTML-CSS output needs web fonts, and some browsers do not show them. -->
-        <script type="text/x-mathjax-config">
-        MathJax.Hub.Config({ menuSettings: { renderer: "SVG" } });
+        <link rel="stylesheet" href="katex/katex.min.css">
+        <script>
+          // The view of the reader (theme/spec.js), set before the page is drawn.
+          (function () {
+            var d = document.documentElement, v = "side", notes = "on";
+            try {
+              v = localStorage.getItem("lvf-view") || v;
+              notes = localStorage.getItem("lvf-notes") || notes;
+            } catch (e) {}
+            // a link may name the view: ?view=math|side|stack|lean and ?notes=on|off
+            var q = new URLSearchParams(location.search);
+            if (/^(math|side|stack|lean)$/.test(q.get("view") || "")) v = q.get("view");
+            if (/^(on|off)$/.test(q.get("notes") || "")) notes = q.get("notes");
+            d.classList.add("lvf", "view-" + v);
+            if (notes === "off") d.classList.add("notes-off");
+          })();
         </script>
+        <script src="decls.js"></script>
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="theme-color" content="#ffffff">
         <link rel="stylesheet" href="css/variables-8adf115d.css">
@@ -28,8 +42,9 @@
         <!-- Fonts -->
         <link rel="stylesheet" href="fonts/fonts-9644e21d.css">
         <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="theme/spec-33d3403a.css">
     </head>
     <body class="sidebar-iframe-inner">
-        <ol class="chapter"><li class="chapter-item expanded "><span class="chapter-link-wrapper"><a href="preliminaries.html" target="_parent"><strong aria-hidden="true">1.</strong> Preliminaries</a></span></li><li class="chapter-item expanded "><span class="chapter-link-wrapper"><a href="arguments.html" target="_parent"><strong aria-hidden="true">2.</strong> Non-interactive arguments</a></span></li><li class="chapter-item expanded "><span class="chapter-link-wrapper"><a href="knowledge-soundness.html" target="_parent"><strong aria-hidden="true">3.</strong> Knowledge soundness</a></span></li></ol>
+        <ol class="chapter"><li class="chapter-item expanded "><span class="chapter-link-wrapper"><a href="index.html" target="_parent">Introduction</a></span></li><li class="chapter-item expanded "><span class="chapter-link-wrapper"><a href="part-1.html" target="_parent"><strong aria-hidden="true">1.</strong> Interactive oracle proofs</a></span></li><li class="chapter-item expanded "><span class="chapter-link-wrapper"><a href="part-2.html" target="_parent"><strong aria-hidden="true">2.</strong> Non-interactive arguments</a></span></li><li class="chapter-item expanded "><span class="chapter-link-wrapper"><a href="part-3.html" target="_parent"><strong aria-hidden="true">3.</strong> Compilers</a></span></li></ol>
     </body>
 </html>

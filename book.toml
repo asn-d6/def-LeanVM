@@ -1,13 +1,19 @@
+# Made into book/ by `python3 make_book.py --build`; make_book.py writes src/ first.
 [book]
-title = "LeanVM security definitions"
+title = "LeanVM foundations"
 language = "en"
 src = "src"
 
 [build]
 build-dir = "book"
-
-[preprocessor.math]
-command = "python3 mdbook-math.py"
+create-missing = false
 
 [output.html]
-mathjax-support = true
+default-theme = "light"
+preferred-dark-theme = "navy"
+additional-css = ["theme/spec.css"]
+additional-js = ["theme/spec.js"]
+no-section-label = false
+
+[output.html.fold]
+enable = false

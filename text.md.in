@@ -1,0 +1,303 @@
+## 1 Interactive oracle proofs
+
+### 1.1 The relation
+
+A *relation* is a set of instance–witness pairs $(x,w)$. *[C–Y Sec. 1]* This document works with one relation throughout, the relation of LeanVM, and writes it $\mathcal{R}$.
+
+**Instances.** $X$ is the set of pairs $x=(P,\mathit{in})$ of a LeanISA program and a public input.
+
+**Witnesses.** $W_x$, for $x=(P,\mathit{in})$, is the set of *executions* $e$ of $P$: a memory of $2^{\kappa}$ words and a number of steps.
+
+**The relation.** $((P,\mathit{in}),e)\in\mathcal{R}$ when
+
+- $e$ is a valid execution of $P$ on $\mathit{in}$,
+- $1\le\kappa\le30$,
+- the committed size of $e$ is at most $2^{30}$.
+
+leanVM's `formal/` defines the three conditions exactly; this document declares them only.
+
+**Generic form.** Nothing in Parts 1 to 3 depends on LeanISA: read $X$, $(W_x)_{x\in X}$ and $\mathcal{R}$ as an arbitrary relation whose witness sets may depend on the instance.
+
+**Lean 4: the relation**
+
+{{lean:relation}}
+
+{{leansmall:Declared here, defined in leanVM's formal/|leanisadecl}}
+
+{{hint:relation}}
+
+### 1.2 Syntax
+
+**Definition 1.1 (Parameters).** A public-coin interactive oracle proof has, for every instance $x$, a set $\mathsf{Par}_x$ of *parameters*: data that are not part of the instance but are fixed at the start of a proof. The prover chooses $\theta\in\mathsf{Par}_x$ and sends it first **[added]**. In LeanVM, $\theta$ consists of the sizes of the execution and the rate of the code. The pair $(x,\theta)$ determines the *format* of the proof,
+
+$$
+\mathsf{fmt}(x,\theta)=\bigl(k,\ (A_i)_{i},\ (\Sigma_i)_{i},\ (l_i)_{i},\ (R_i)_{i}\bigr),
+$$
+
+with $i\in[k]$:
+
+- $k$, the *round complexity*;
+- $A_i$, the set of *non-oracle messages* of round $i$; *[C–Y Rem. 25.1.2]*
+- $\Sigma_i$ and $l_i$, the *alphabet* and the *proof length* of round $i$;
+- $R_i$, the *verifier message set* of round $i$, finite and not empty.
+
+The argument $(x,\theta)$ of $k$, $A_i$, …, $R_i$ is not written. The prover's message of round $i$ is a pair $(\alpha_i,\Pi_i)$ in
+
+$$
+\mathsf{PMsg}_i=A_i\times\Sigma_i^{l_i},
+$$
+
+and the verifier's message of round $i$ is an element $\rho_i$ of $R_i$.
+
+*[C–Y Sec. 23.1; Constr. 25.1.1] lists $k$, $(l_i)$, $(\Sigma_i)$, $(R_i)$ as given with the proof; there they are functions of the instance alone. Here they depend on what the prover sends first, so that message is the parameters, and the list is what it determines.*
+
+**Lean 4: format and messages**
+
+{{lean:params,msgs}}
+
+{{hint:params}}
+
+**Definition 1.2 (Public-coin interactive oracle proof).** An *interactive oracle proof* for the relation $\mathcal{R}$, with its instances $X$ and witnesses $(W_x)$, is a tuple
+
+$$
+\mathsf{IOP}=(\mathsf{Par},\ \mathbf{P},\ \mathbf{V}).
+$$
+
+The relation enters in two places: completeness (Definition 1.3) asks that $\mathbf{P}$ convinces $\mathbf{V}$ on every pair $(x,w)\in\mathcal{R}$, and knowledge soundness (Definition 1.5) asks that a prover which convinces $\mathbf{V}$ on $x$ yields a witness $w$ with $(x,w)\in\mathcal{R}$.
+
+- $\mathsf{Par}$ gives, for every instance $x$, the parameters $\mathsf{Par}_x$ and the format $\mathsf{fmt}(x,\theta)$ of each $\theta\in\mathsf{Par}_x$ (Definition 1.1).
+- $\mathbf{P}$ is the *honest prover*. On $(x,w)$ it chooses parameters $\theta\in\mathsf{Par}_x$ and then, in each round $i\in[k]$, a message $(\alpha_i,\Pi_i)\in\mathsf{PMsg}_i$ computed from the verifier's messages of rounds $1,\dots,i-1$.
+- $\mathbf{V}$ is the *verifier*. In round $i$ it sends $\rho_i$, uniformly random in $R_i$ and independent of everything else; it has no other randomness (*public coin*). *[C–Y Def. 23.1.3]* It reads every $\alpha_i$ in full and has oracle access to every $\Pi_i$. After the interaction it computes *query sets* $Q_i\subseteq[l_i]$ from the $\alpha_j$ and the $\rho_j$, reads $\Pi_i[Q_i]$, and decides.
+
+For prover messages $m=(\alpha_i,\Pi_i)_{i\in[k]}$ and verifier messages $\rho=(\rho_i)_{i\in[k]}$, the *decision* is
+
+$$
+\mathbf{V}^{(\Pi_i)_i}\bigl(x,\theta,(\alpha_i)_i,\rho\bigr)=\mathsf{dec}\bigl((\alpha_i)_i,\ \rho,\ (\Pi_i[Q_i])_i\bigr)\in\lbrace 0,1\rbrace.
+$$
+
+A (malicious) *prover* $\tilde{\mathbf{P}}$ for a format $\mathsf{fmt}(x,\theta)$ is any rule giving the message of round $i$ from the verifier's messages before it; $\tilde{\mathbf{P}}.\mathsf{run}(\rho)$ denotes its messages when the verifier's messages are $\rho$.
+
+*[C–Y Sec. 23.1, Def. 23.1.3]: the pair $(\mathbf{P}_{\mathsf{IOP}},\mathbf{V}_{\mathsf{IOP}})$, public coin, queries postponed to the end, the decision written $\mathbf{V}_{\mathsf{IOP}}^{(\Pi_i)}(x,(\rho_i))$. Not in the book: parameters that the prover chooses, which let the number of rounds and the lengths depend on a first prover message. In the book these quantities are functions of the instance alone. Proofs of work are not part of an interactive oracle proof: the compiler adds them (Part 3).*
+
+**Lean 4: provers, verifier, the proof**
+
+{{lean:prover,verifier,iop}}
+
+{{hint:iop}}
+
+### 1.3 Completeness
+
+**Definition 1.3 (Completeness).** $\mathsf{IOP}$ has *perfect completeness* if for every $(x,w)\in\mathcal{R}$,
+
+$$
+\Pr\bigl[\ \langle\mathbf{P}(x,w),\mathbf{V}(x)\rangle=1\ \bigr]=1,
+$$
+
+the probability being over the verifier's messages. *[C–Y Def. 23.1.1]* The message sets are finite and not empty, so this says: $\mathbf{P}(x,w)$ is accepted on *every* choice of the verifier's messages.
+
+**LeanVM.** LeanVM's protocol has grinding, and its interactive oracle proof has none: the grinds are added by the compiler (Part 3). The proof is perfectly complete; leanVM machine-checks this in its own language (`executableProverHonest`). Grinding costs completeness in the argument only, where the prover tries at most $T$ nonces in a round and may find none.
+
+**Lean 4: completeness**
+
+{{lean:complete}}
+
+{{leansmall:Probability over a uniform element of a finite set|pr}}
+
+{{hint:complete}}
+
+### 1.4 Round-by-round knowledge soundness
+
+**Transcripts.** For prover messages $m$, verifier messages $\rho$ and numbers $n,n'$, let $\mathsf{tr}(m,\rho;n,n')$ be the transcript with the first $n$ messages of $m$ and the first $n'$ messages of $\rho$, in the order of the interaction. So $\mathsf{tr}(m,\rho;i,i)=(m_1,\rho_1,\dots,m_i,\rho_i)$ ends with a verifier message, and $\mathsf{tr}(m,\rho;i,i-1)$ ends with the prover's message $m_i$.
+
+**Definition 1.4 (State function).** A *state function* for $\mathsf{IOP}$ is a function $\mathsf{State}(x,\theta,\mathsf{tr})\in\lbrace 0,1\rbrace$ on transcripts, possibly inefficient, such that for all $x$, $\theta$, $m$, $\rho$:
+
+- *empty transcript:* $\mathsf{State}(x,\theta,\emptyset)=0$;
+- *prover moves:* for $n<k$, if $\mathsf{State}(x,\theta,\mathsf{tr}(m,\rho;n,n))=0$ then $\mathsf{State}(x,\theta,\mathsf{tr}(m,\rho;n+1,n))=0$;
+- *full transcript:* if $\mathsf{State}(x,\theta,\mathsf{tr}(m,\rho;k,k))=0$ then $\mathbf{V}$ rejects $(m,\rho)$.
+
+*[C–Y Def. 31.1.1] (RBRState). Since $m$ is arbitrary, the second item says: no next prover message leaves state $0$.*
+
+**Definition 1.5 (Round-by-round knowledge soundness).** $\mathsf{IOP}$ has *round-by-round knowledge errors* $\epsilon=(\epsilon_i(x,\theta))_{i\in[k]}$ if there are an extractor $\mathbf{E}$ and a state function $\mathsf{State}$ such that for every instance $x$, parameters $\theta\in\mathsf{Par}_x$, round $i\in[k]$, every prefix
+
+$$
+\mathsf{tr}_i=(m_1,\rho_1,\dots,m_{i-1},\rho_{i-1},m_i)\quad\text{with}\quad\mathsf{State}(x,\theta,\mathsf{tr}_i)=0,
+$$
+
+and every malicious prover $\tilde{\mathbf{P}}$ that chooses $m_{i+1},\dots,m_k$ after seeing the verifier's message $\rho_i$:
+
+$$
+\Pr_{\rho_i\leftarrow R_i}\Bigl[\ \bigl(x,\ \mathbf{E}(x,\theta,(m_j)_{j\in[k]})\bigr)\notin\mathcal{R}\ \ \wedge\ \ \mathsf{State}\bigl(x,\theta,\mathsf{tr}_i\Vert\rho_i\bigr)=1\ \Bigr]\ \le\ \epsilon_i(x,\theta).
+$$
+
+It has *round-by-round knowledge soundness error* $\epsilon$, a number, if this holds with $\epsilon_i(x,\theta)=\epsilon$ for all $x$, $\theta$, $i$.
+
+*[C–Y Def. 31.1.6]. Two remarks. (1) In the book the prover is randomized and outputs the prefix itself; quantifying over all prefixes in state $0$ and all deterministic continuations is the same condition. (2) The book asks for a polynomial-time extractor; the Lean statement cannot say this and takes any function. The extractor reads all the prover's messages and no verifier message, and may fail, which counts as a pair outside $\mathcal{R}$. The errors are kept round by round, and not only their maximum, because LeanVM's compiler grinds each round by its own number of bits.*
+
+**Lean 4: state function and round-by-round knowledge soundness**
+
+{{leansmall:Transcripts|transcript}}
+
+{{lean:state,rbr}}
+
+{{hint:rbr}}
+
+### 1.5 What is added to the book, and how LeanVM's protocol fits the definitions
+
+**Additions.** One thing is added to the book's notion: the parameters $\theta\in\mathsf{Par}_x$ that the prover chooses. LeanVM needs them because its number of rounds and its lengths depend on the sizes of the execution, which are not in the instance.
+
+The non-oracle messages $\alpha_i$ are in the book, as Remark 25.1.2. Proofs of work are not added to the interactive oracle proof: the compiler adds them, with a number of bits for every round.
+
+**LeanVM's protocol as an instance of Definitions 1.1 and 1.2.** LeanVM's protocol is specified as a sequence of moves: the prover sends sizes, scalars and committed words, and grinds; the verifier sends challenges and opens rows. Definition 1.2 has none of these words: it has parameters, messages $(\alpha_i,\Pi_i)$ and $\rho_i$, and query sets. The table says which of these objects each kind of move is, and so in what way the protocol, without its grinds, is an interactive oracle proof in the sense of Definition 1.2.
+
+| In the protocol | In Definitions 1.1 and 1.2 |
+|---|---|
+| the eight sizes sent first | the parameters $\theta$ |
+| a scalar in $E$ sent by the prover | a coordinate of $\alpha_i$ |
+| a committed word: a matrix with one row per point of a domain | the proof string $\Pi_i$; $l_i$ is the number of rows and a symbol of $\Sigma_i$ is one row |
+| a grind of $b$ bits | nothing: it is not part of the proof. The compiler adds it, before the verifier message that follows |
+| the challenges between two prover messages | $\rho_i\in R_i=E^{c_i}$ |
+| rows opened at positions that are bit windows of challenges | the query sets $Q_j$ |
+
+---
+
+## 2 Non-interactive arguments
+
+### 2.1 The oracle model
+
+**Definition 2.1 (Oracle distribution, oracle algorithms).** An *oracle distribution* $\mathcal{D}$ samples a list of functions $f$, the *oracles*; every party, honest or malicious, has query access to $f$. *[C–Y Def. 7.1.1]* In this document $\mathcal{D}$ is the uniform distribution on a finite set $F$ of oracles. **[added]**
+
+For an algorithm $\mathcal{A}$ with query access to $f$:
+
+- $\mathit{out}\xleftarrow{\ \mathsf{tr}\ }\mathcal{A}^{f}$ denotes its output together with its *query-answer trace* $\mathsf{tr}$, the list of its queries and their answers, in order; *[C–Y Sec. 2.1]*
+- $\mathcal{A}$ is *$t$-query* if it makes at most $t$ queries, whatever the answers.
+
+**LeanVM.** The oracle distribution is the *random-permutation model* $\mathcal{D}_{\mathsf{RPM}}$: one uniformly random permutation $p$ of the states of Keccak-$f[1600]$, which every party may query forwards and backwards. Keccak-256 is a LeanISA operation.
+
+*The book's $\mathcal{D}(\lambda,n)$ depends on a security parameter and an instance size bound, and its random oracles take inputs of any length. LeanVM is one concrete system whose sizes are capped by its verifier, so the definitions here carry no such parameters, and a finite set of oracles is enough. Algorithms are deterministic, as the malicious prover of [C–Y Def. 7.1.5] is; LeanVM's statement lets the adversary flip coins that are not counted, which is the same notion by averaging.*
+
+**Lean 4: oracles**
+
+{{lean:oracledist,oraclecomp}}
+
+LeanVM's model:
+
+{{lean:rpm}}
+
+{{hint:oracle}}
+
+### 2.2 Syntax
+
+**Definition 2.2 (Non-interactive argument).** A *non-interactive argument* for the relation $\mathcal{R}$, with oracle distribution $\mathcal{D}$, is a tuple
+
+$$
+\mathsf{NARG}=(\mathsf{Par},\ \mathcal{P},\ \mathcal{V}).
+$$
+
+*[C–Y Sec. 4.1, 7.1]*
+
+- $\mathsf{Par}$ gives, for every instance $x$, a set $\mathsf{Par}_x$ of *parameters*, as in Definition 1.1: data that the prover chooses and that come with the proof. **[added]**
+- The *argument prover* $\mathcal{P}^{f}(x,w)$, with query access to $f\leftarrow\mathcal{D}$, outputs parameters $\theta\in\mathsf{Par}_x$ and a *proof* $\pi$ (the book says *argument string*), or fails. **[added]**
+- The *argument verifier* $\mathcal{V}^{f}(x,\theta,\pi)$, with query access to $f$, outputs a bit.
+
+The set of proofs may depend on $(x,\theta)$. An argument without parameters is the case in which every $\mathsf{Par}_x$ has one element.
+
+**LeanVM.** The parameters are the eight sizes with which the proof begins. A proof consists of a stream of scalars of $E$ and a list of Merkle openings. The prover searches for a proof-of-work nonce among a bounded number $T$ of candidates and fails if there is none; this is why $\mathcal{P}$ may fail, and why completeness below has an error.
+
+**Lean 4: the argument**
+
+{{lean:narg}}
+
+{{hint:narg}}
+
+### 2.3 Completeness
+
+**Definition 2.3 (Completeness, for an instance chosen by an adversary).** $\mathsf{NARG}$ has *completeness error* $\delta$ if for every query bound $t$ and every $t$-query algorithm $\mathcal{A}$, the *completeness adversary*, which outputs an instance and a witness,
+
+$$
+\Pr\left[\ \begin{array}{l}(x,w)\in\mathcal{R}\\ \wedge\ b=0\end{array}\ \middle\vert\
+\begin{array}{l}
+ f\leftarrow\mathcal{D}\\
+ (x,w)\leftarrow\mathcal{A}^{f}\\
+ (\theta,\pi)\leftarrow\mathcal{P}^{f}(x,w)\\
+ b\leftarrow\mathcal{V}^{f}(x,\theta,\pi)
+\end{array}\right]\ \le\ \delta(t),
+$$
+
+where $b=0$ also when $\mathcal{P}$ fails. **[added]** It has *perfect completeness* if this holds with $\delta=0$.
+
+*[C–Y Def. 7.1.2] fixes $(x,w)\in\mathcal{R}$ before $f$ is sampled and asks for probability one: the case $t=0$ and $\delta=0$. Here the pair is chosen by an algorithm that has queried the oracle, so it may be a pair on which the honest prover fails; with proofs of work, one whose nonces all fail. This is the form of leanVM's end theorem since pull request 964. An application needs it when its instances come from parties that can evaluate the oracle, as in aggregation.*
+
+**LeanVM.** Completeness error
+
+$$
+\delta(t)=(t+2^{52})\cdot2^{-320}+(t+2^{82})^{2}\cdot2^{-508}
+$$
+
+in $\mathcal{D}_{\mathsf{RPM}}$, with $T=2^{35}$ nonces per proof of work; $\delta(0)\le2^{-256}$. In leanVM's statement the adversary also chooses the rate exponent $\nu_0$, which this document fixes with the honest prover.
+
+**Lean 4: completeness**
+
+{{lean:nargcomplete}}
+
+{{hint:nargcomplete}}
+
+### 2.4 Knowledge soundness
+
+**Definition 2.4 (Straight-line knowledge soundness).** $\mathsf{NARG}$ has *straight-line knowledge soundness error* $\kappa$ if there is an algorithm $\mathcal{E}$, the *extractor*, such that for every query bound $t$ and every $t$-query deterministic argument prover $\tilde{\mathcal{P}}$, which outputs an instance, parameters and a proof,
+
+$$
+\Pr\left[\ \begin{array}{l}b=1\\ \wedge\ (x,w)\notin\mathcal{R}\end{array}\ \middle\vert\
+\begin{array}{l}
+ f\leftarrow\mathcal{D}\\
+ (x,\theta,\pi)\xleftarrow{\ \mathsf{tr}\ }\tilde{\mathcal{P}}^{f}\\
+ b\xleftarrow{\ \mathsf{tr}_{\mathcal{V}}\ }\mathcal{V}^{f}(x,\theta,\pi)\\
+ w\leftarrow\mathcal{E}(x,\theta,\pi,\mathsf{tr},\mathsf{tr}_{\mathcal{V}})
+\end{array}\right]\ \le\ \kappa(t).
+$$
+
+**The extractor as a program.** Fix a machine model. The extractor is given by a program of that machine together with a bound $s$ on its size and an *extraction time* $\mathsf{et}(x,\theta,\pi,\vert\mathsf{tr}\vert)$: on $(x,\theta,\pi,\mathsf{tr},\mathsf{tr}_{\mathcal{V}})$ it outputs what the program outputs, if the program has size at most $s$ and halts within $\mathsf{et}$ steps, and nothing otherwise. **[added]**
+
+*[C–Y Def. 7.1.5]: "$\mathcal{E}$ runs in time $\mathsf{et}$". Asking for a concrete program of bounded size, and not only for an algorithm that exists, excludes an extractor that has witnesses built into it; this is how leanVM states its theorem.*
+
+*[C–Y Def. 7.1.5]. The extractor is straight-line: it sees the malicious prover only through its trace and does not run it again. Differences from the book. (1) The book also has the condition $\vert x\vert\le n$, an error $\kappa(\lambda,n,t)$ and an extraction time $\mathsf{et}(\lambda,n,t)$; here the bound depends on $t$ alone, and a failing extractor counts as a pair outside $\mathcal{R}$. (2) The book's extractor may be probabilistic and receives the verifier's trace $\mathsf{tr}_{\mathcal{V}}$ as well. LeanVM's is deterministic and reads the prover's trace only, which is the stronger statement; the Lean predicate `ProverTraceOnly` says so.*
+
+**LeanVM.** Straight-line knowledge soundness in $\mathcal{D}_{\mathsf{RPM}}$ with
+
+$$
+\kappa(t)=(t+2^{14})\cdot2^{-125}+5\,(t+2^{14})^{2}\cdot2^{-256},
+$$
+
+for an extractor that reads the prover's trace only.
+
+**What is machine-checked, and what is not.** The relation $\mathcal{R}$ puts three conditions on an execution $e$: (i) $e$ is a valid execution of $P$ on $\mathit{in}$; (ii) its memory has at most $2^{30}$ words; (iii) its committed size is at most $2^{30}$. The theorem that is machine-checked in leanVM says: except with probability $\kappa(t)$, the extractor outputs an execution that satisfies (i) and (ii). It says nothing about (iii). So it is knowledge soundness for the larger relation given by (i) and (ii) alone, and not yet for $\mathcal{R}$. To pass to $\mathcal{R}$ one must show in addition that the extracted execution satisfies (iii). The argument for this, in outline: the verifier rejects a committed stack of more than $2^{30}$ cells, and the extracted execution fits in that stack. This argument is not given in full here and is not machine-checked. Condition (iii) is part of $\mathcal{R}$ because completeness needs it: the honest prover cannot commit a larger execution.
+
+**Lean 4: knowledge soundness**
+
+{{lean:nargks,extractorprogram}}
+
+{{hint:nargks,extractorprogram}}
+
+---
+
+## 3 Compilers
+
+A *compiler* maps an interactive oracle proof (Part 1) to a non-interactive argument (Part 2) for the same relation. This part treats a compiler as an interface: it says what a compiler is and which two properties one asks of it, and gives no construction. The BCS transformation of the book *[C–Y Constr. 25.1.1]* is a compiler; leanVM's compiler is a variant of it, with a duplex sponge and proofs of work.
+
+### 3.1 Compilers
+
+**Definition 3.1 (Compiler).** A *compiler* with oracle distribution $\mathcal{D}$ is a map $\mathsf{C}$ that sends every interactive oracle proof $\mathsf{IOP}$ for the relation $\mathcal{R}$ to a non-interactive argument $\mathsf{C}[\mathsf{IOP}]$ for $\mathcal{R}$ with oracle distribution $\mathcal{D}$. **[added]**
+
+Let $\mathsf{IOP}$ be an interactive oracle proof.
+
+- $\mathsf{C}$ *preserves completeness on $\mathsf{IOP}$ up to $\delta$*, for a function $\delta$ of the query bound $t$, if the following holds: if $\mathsf{IOP}$ has perfect completeness (Definition 1.3), then $\mathsf{C}[\mathsf{IOP}]$ has completeness error $\delta$ (Definition 2.3).
+- $\mathsf{C}$ *preserves knowledge soundness on $\mathsf{IOP}$ up to $\Gamma$*, for a function $\Gamma$ of an error $\epsilon$ and the query bound $t$, if the following holds for every $\epsilon$: if $\mathsf{IOP}$ has round-by-round knowledge soundness error $\epsilon$ (Definition 1.5), then $\mathsf{C}[\mathsf{IOP}]$ has straight-line knowledge soundness error $t\mapsto\Gamma(\epsilon,t)$ (Definition 2.4).
+
+*The book has no such notion: it states each of its transformations as a theorem about one construction, for example [C–Y Thm. 26.1.1] for BCS. The two properties are that theorem's shape with the construction left open. They are stated for one interactive oracle proof at a time, because the losses depend on it: on the number of its rounds, and on the proof-of-work bits that the compiler chooses for it. The hypothesis of the first property is perfect completeness on purpose. With an instance chosen by an adversary (Definition 2.3), a completeness error of the interactive oracle proof does not carry over: a compiler such as BCS makes the verifier's messages computable from the instance and the oracle, so the adversary can search for a pair $(x,w)\in\mathcal{R}$ whose messages fall into the set on which the honest prover is rejected.*
+
+**LeanVM.** leanVM has one compiler, built into its verifier language. Two theorems of leanVM have the shapes of these two properties: `GenericComplete` and `GenericKnowledgeSound`.
+
+**Lean 4: compilers**
+
+{{lean:compiler}}
+
+{{hint:compiler}}
